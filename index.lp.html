@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carregando...</title> 
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #111827;
+            font-family: 'Inter', sans-serif;
+        }
+        /* Efeito de overlay escuro sobre a imagem de fundo para dar contraste */
+        .background-overlay::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            background-color: rgba(17, 24, 39, 0.8); /* Cor de fundo escura com 80% de opacidade */
+            backdrop-filter: blur(2px); /* Efeito de desfoque sutil no fundo */
+        }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-900 text-white">
+
+    <main id="landing-page-container" class="relative min-h-screen flex items-center justify-center p-4 bg-cover bg-center bg-no-repeat opacity-0 transition-opacity duration-1000">
+        <div class="background-overlay absolute inset-0"></div>
+
+        <div class="relative z-10 text-center max-w-3xl mx-auto">
+            
+            <h1 id="lp-headline" class="text-4xl md:text-6xl font-black uppercase tracking-tight text-white" style="text-shadow: 2px 2px 8px rgba(0,0,0,0.7);">
+                Carregando Título...
+            </h1>
+            
+            <p id="lp-text" class="mt-6 text-lg md:text-xl text-gray-300 max-w-2xl mx-auto">
+                Carregando descrição...
+            </p>
+
+            <form id="lead-form" class="mt-10 max-w-lg mx-auto">
+                <div class="grid grid-cols-1 gap-4">
+                    <input type="text" id="lead-name" placeholder="Seu nome completo" required class="w-full p-4 bg-gray-800 border border-gray-700 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    <input type="email" id="lead-email" placeholder="Seu melhor e-mail" required class="w-full p-4 bg-gray-800 border border-gray-700 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    <button type="submit" id="lp-cta-text" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-lg p-4 rounded-md transition-transform transform hover:scale-105">
+                        Carregando...
+                    </button>
+                </div>
+            </form>
+            <div id="form-success-message" class="hidden mt-6 p-4 bg-green-500/20 text-green-300 border border-green-500 rounded-md">
+                Obrigado! Seus dados foram enviados com sucesso.
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        // Importa as ferramentas do Firebase que vamos usar
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, getDoc, updateDoc, increment, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Sua configuração do Firebase (a mesma do painel de admin)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAXz9sXgMCibUB2v3arQb_F0p7rQelgyVM",
+            authDomain: "ibvetevent.firebaseapp.com",
+            projectId: "ibvetevent",
+            storageBucket: "ibvetevent.appspot.com",
+            messagingSenderId: "203858401481",
+            appId: "1:203858401481:web:28a2dff944d1f897cbd518"
+        };
+
+        // Inicializa o Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Função principal que é executada assim que a página carrega
+        window.onload = async () => {
+            // 1. Pega o ID da página da URL (ex: .../lp.html?id=ABCDE12345)
+            const params = new URLSearchParams(window.location.search);
+            const pageId = params.get('id');
+
+            if (!pageId) {
+                document.body.innerHTML = '<h1 class="text-center text-red-500 text-2xl p-10">Erro: ID da página não encontrado na URL.</h1>';
+                return;
+            }
+
+            // 2. Busca os dados da Landing Page no Firebase usando o ID
+            const pageRef = doc(db, "landing_pages", pageId);
+            const pageSnap = await getDoc(pageRef);
+
+            if (pageSnap.exists()) {
+                const pageData = pageSnap.data();
+
+                // 3. Preenche a página com os dados encontrados
+                document.title = pageData.title || 'Landing Page'; // Título da aba do navegador
+                document.getElementById('lp-headline').textContent = pageData.headline || '';
+                document.getElementById('lp-text').textContent = pageData.text || '';
+                document.getElementById('lp-cta-text').textContent = pageData.ctaText || 'Enviar';
+                
+                // Define a imagem de fundo
+                const container = document.getElementById('landing-page-container');
+                if (pageData.imageUrl) {
+                    container.style.backgroundImage = `url(${pageData.imageUrl})`;
+                }
+                
+                // Faz o conteúdo da página aparecer com uma transição suave
+                container.classList.remove('opacity-0');
+
+            } else {
+                document.body.innerHTML = '<h1 class="text-center text-red-500 text-2xl p-10">Página não encontrada.</h1>';
+            }
+
+            // 4. Lógica para quando o formulário é enviado
+            const leadForm = document.getElementById('lead-form');
+            leadForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const submitButton = document.getElementById('lp-cta-text');
+                submitButton.disabled = true;
+                submitButton.textContent = 'Enviando...';
+
+                const leadData = {
+                    name: document.getElementById('lead-name').value,
+                    email: document.getElementById('lead-email').value,
+                    originPageId: pageId, // Salva o ID da página onde o lead foi capturado
+                    originPageTitle: document.title,
+                    createdAt: serverTimestamp()
+                };
+
+                try {
+                    // Salva o novo lead na coleção 'leads'
+                    await addDoc(collection(db, "leads"), leadData);
+
+                    // Incrementa o contador de leads na landing page
+                    const pageRef = doc(db, "landing_pages", pageId);
+                    await updateDoc(pageRef, {
+                        leads: increment(1)
+                    });
+
+                    // Mostra a mensagem de sucesso e esconde o formulário
+                    leadForm.classList.add('hidden');
+                    document.getElementById('form-success-message').classList.remove('hidden');
+
+                } catch (error) {
+                    console.error("Erro ao salvar lead: ", error);
+                    alert("Ocorreu um erro ao enviar seus dados. Tente novamente.");
+                    submitButton.disabled = false;
+                    submitButton.textContent = document.getElementById('lp-cta-text').textContent; // Volta ao texto original
+                }
+            });
+        };
+    </script>
+</body>
+</html>
